@@ -67,10 +67,16 @@ node bin/cli.js --rules rules.json --reject short-pause             # no, that i
 
 ## Pages behind a login
 ```bash
-npx playwright codegen --save-storage=login.json https://your-site.com   # sign in, then close the window
-node bin/cli.js https://your-site.com --session login.json
+npm run login https://your-site.com                  # sign in in the window that opens, then press Enter in the terminal
+node bin/cli.js https://your-site.com --signed-in
 ```
-`login.json` gives access to that account. Keep it private and use a test account.
+The browser button offers **Test signed in** once a login is saved.
+
+- **Use a test account.** On localhost, the test users really change things in it, and the videos show what is in it.
+- The login is kept in the `logins` folder on this computer and is never committed. It works like a password: don't share it, and delete the file when you are done.
+- Logins expire. The test stops and tells you if the site asks to sign in again.
+- Sign in with an email and password if you can. Google and some others refuse to sign in from a test browser.
+- Links and buttons that sign out are skipped.
 
 ## Safety
 - On anything but localhost, requests that save or send data are blocked unless you pass `--allow-changes`.
