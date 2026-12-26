@@ -10,6 +10,15 @@ node bin/cli.js http://localhost:3000    # test your own site
 
 Open the `report.html` it prints. Each problem has a button that jumps the video to that moment.
 
+## Browser button
+Test the page you are looking at without typing its address.
+
+1. In Chrome or Edge, open `chrome://extensions`, turn on **Developer mode**, press **Load unpacked** and choose the `extension` folder.
+2. In this folder, run `npm start` and leave it running. It opens the test browsers and records the videos, which an extension can't do.
+3. Open a page and press the First User button.
+
+The helper only listens on your own computer and refuses requests from websites. From the button, live sites are never sent any data and Delete or Pay buttons are never pressed.
+
 ## Test users
 | | What they do |
 |---|---|
