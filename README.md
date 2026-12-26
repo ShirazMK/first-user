@@ -87,3 +87,6 @@ The browser button offers **Test signed in** once a login is saved.
 - Websites only, no native phone apps. It does not look inside embedded frames or shadow DOM.
 - "Possible" problems are informed guesses. The missing-message checks look for English words.
 - `--fail-on high` makes the command fail in a release pipeline when serious problems are found.
+
+## Working on First User
+`npm test` runs everything against the demo shop. Stop `npm start` first: the test for the browser button starts its own helper.
