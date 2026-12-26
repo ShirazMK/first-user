@@ -17,6 +17,12 @@ Open the `report.html` it prints. Each problem has a button that jumps the video
 | Phone user | Does the same on a small touch screen |
 | Careless user | Sends empty forms, types nonsense, double-clicks |
 | Bad connection | Gets slow, failed and empty data |
+| Kid | Taps at random, fast, without reading |
+| Impatient adult | Presses again, reloads and goes back before things load |
+| Careful user | Fills in everything properly, then refreshes to check it was saved |
+| Heavy user | Adds many things and checks that they are all there |
+
+Choose some of them with `--users kid,careful`. The kid's choices are random but repeatable: the report gives a `--seed` to replay them.
 
 ## Rules: catching behaviour that is wrong but doesn't crash
 Some problems never cause an error, such as a 20 second pause using up a whole 3 minute pause. Describe how the app should behave in a rules file. The agent follows the steps with time sped up and records a video.
@@ -48,7 +54,7 @@ node bin/cli.js --rules rules.json --reject short-pause             # no, that i
 | App | Result |
 |---|---|
 | [Good Enough](https://github.com/ShirazMK/good-enough) | Found a colour menu that is cut off by the left edge on phones. With a rule: a 20 second pause uses up a whole pause |
-| [Semester Planner](https://github.com/ShirazMK/semester-planner) | No problems found, using a local copy without an account |
+| [Semester Planner](https://github.com/ShirazMK/semester-planner) | No problems found. Modules it added were saved and all shown (local copy, without an account) |
 
 ## Pages behind a login
 ```bash
