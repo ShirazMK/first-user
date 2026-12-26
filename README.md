@@ -18,10 +18,36 @@ Open the `report.html` it prints. Each problem has a button that jumps the video
 | Careless user | Sends empty forms, types nonsense, double-clicks |
 | Bad connection | Gets slow, failed and empty data |
 
+## Rules: catching behaviour that is wrong but doesn't crash
+Some problems never cause an error, such as a 20 second pause using up a whole 3 minute pause. Describe how the app should behave in a rules file. The agent follows the steps with time sped up and records a video.
+
+```json
+[{
+  "id": "short-pause",
+  "rule": "A 20 second pause should not use up the whole 3 minute pause",
+  "status": "suggested",
+  "steps": [{ "press": "Start focus" }, { "wait": "5m" }, { "press": "Pause" }, { "wait": "20s" }, { "press": "Resume" }, { "wait": "5s" }],
+  "expect": { "can_press": "Pause" }
+}]
+```
+
+```bash
+node bin/cli.js http://localhost:3000 --rules rules.json            # check them
+node bin/cli.js --rules rules.json --approve short-pause            # yes, that is a bug
+node bin/cli.js --rules rules.json --reject short-pause             # no, that is intended
+```
+
+**You always decide.** A suggested rule only asks "Is this intended?". An approved rule is reported as a bug when it breaks. A rejected rule is not checked again.
+
+- Steps: `open` a page, `press` a button, `fill` fields (`{ "Email": "a@b.c" }`), `wait` a time such as `20s`, `5m` or `1h`.
+- Expect one of: `can_press`, `cannot_press`, `shows`, `does_not_show`.
+- A few real seconds pass between steps, so expect `19:5` rather than exactly `20:00`.
+- Add `"phone": true` to use a phone screen. Timers that run on a server can't be sped up.
+
 ## Tried on real apps
 | App | Result |
 |---|---|
-| [Good Enough](https://github.com/ShirazMK/good-enough) | Found a colour menu that is cut off by the left edge on phones |
+| [Good Enough](https://github.com/ShirazMK/good-enough) | Found a colour menu that is cut off by the left edge on phones. With a rule: a 20 second pause uses up a whole pause |
 | [Semester Planner](https://github.com/ShirazMK/semester-planner) | No problems found, using a local copy without an account |
 
 ## Pages behind a login
