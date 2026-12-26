@@ -1,0 +1,26 @@
+{
+  "name": "first-user",
+  "version": "0.1.0",
+  "private": true,
+  "description": "An agent that uses your website like real people would, before release, and shows you on video what went wrong.",
+  "type": "module",
+  "bin": {
+    "first-user": "bin/cli.js"
+  },
+  "scripts": {
+    "demo": "node demo/run.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "axe-core": "^4.14.1",
+    "playwright": "^1.63.0"
+  },
+  "author": "Chiraz Mejhed",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ShirazMK/first-user.git"
+  }
+}

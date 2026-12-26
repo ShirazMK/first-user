@@ -1,0 +1,32 @@
+// A small shop with bugs planted on purpose, and a clean version of it with none.
+import http from 'node:http';
+const css = `body{font:16px/1.5 system-ui;margin:0;color:#222;background:#fff}header,main{padding:16px 24px}header{background:#234;display:flex;gap:20px}header a{color:#fff;padding:6px}button{padding:10px 16px;font:inherit}.item{border:1px solid #ccc;padding:12px;margin:12px 0}label{display:block;margin:12px 0}input{padding:8px;font:inherit;max-width:100%}dialog{max-width:90vw}`;
+const layout = (title, body, nav = '') => `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>${title}</title><style>${css}</style><header><a href="/">Shop</a><a href="/checkout">Checkout</a>${nav}</header><main><h1>${title}</h1>${body}</main></html>`;
+const buggy = {
+  '/': layout('Mug shop', `<img src="/missing.png" alt="Blue mug" width="120" height="80"><p style="color:#bbb">Free delivery this week</p><div id="list">Loading…</div>
+<button onclick="void 0">Save for later</button> <button onclick="openGuide()">Size guide</button> <button onclick="d.showModal()">About us</button><dialog id="d"><p>We sell mugs.</p><button onclick="d.close()">Close</button></dialog>
+<script>fetch('/api/mugs').then(r=>r.json()).then(m=>{list.innerHTML=m.map(x=>'<div class=item><a href="/mug/'+x.id+'">'+x.name+'</a></div>').join('')})</script>`, '<a href="/returns">Returns</a>'),
+  '/mug/1': layout('Blue mug', '<p>Price: $NaN</p><table style="width:700px"><tr><td>Height</td><td>10 cm</td></tr></table>'),
+  '/mug/2': layout('Red mug', `<p>Price: $12</p><button onclick="m.hidden=!m.hidden">Colours</button><ul id="m" role="listbox" aria-label="Colours" hidden style="position:absolute;left:-20px;margin:0;padding:8px;width:200px;background:#eee"><li role="option" style="padding:8px 30px" onclick="m.hidden=true">Red</li></ul>`),
+  '/checkout': layout('Checkout', `<form id="f"><label>Full name <input name="name"></label><label>Email <input name="email"></label><input name="note"><button>Send order</button></form><p id="ok"></p><button onclick="ok.textContent='Code applied'">Apply code</button><div style="position:fixed;left:0;right:0;bottom:0;height:78vh;background:#eee;display:none" class="chat">Chat with us</div><style>@media(max-width:500px){.chat{display:block!important}}</style>
+<script>f.onsubmit=e=>{e.preventDefault();fetch('/api/orders',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(f)))}).then(()=>ok.textContent='Thanks!')}</script>`),
+};
+const clean = {
+  '/': layout('Mug shop', `<img src="/mug.svg" alt="Blue mug" width="120" height="80"><p>Free delivery this week</p><div id="list">Loading…</div><button onclick="d.showModal()">About us</button> <a href="https://example.com">Our partner</a><dialog id="d"><p>We sell mugs.</p><button onclick="d.close()">Close</button></dialog>
+<script>fetch('/api/mugs').then(r=>{if(!r.ok)throw 0;return r.json()}).then(m=>{list.innerHTML=m.length?m.map(x=>'<div class=item><a href="/mug/'+x.id+'">'+x.name+'</a></div>').join(''):'There are no mugs yet.'}).catch(()=>{list.textContent='Something went wrong. Please try again.'})</script>`),
+  '/mug/1': layout('Blue mug', '<p>Price: $10</p>'), '/mug/2': layout('Red mug', '<p>Price: $12</p>'),
+  '/checkout': layout('Checkout', `<form id="f"><label>Full name <input name="name" required maxlength="80"></label><label>Email <input type="email" name="email" required></label><button id="b">Send order</button></form><p id="ok" style="overflow-wrap:anywhere"></p>
+<script>f.onsubmit=e=>{e.preventDefault();b.disabled=true;fetch('/api/orders',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(f)))}).then(()=>{ok.textContent='Thanks, '+f.name.value})}</script>`),
+};
+export function startDemo({ fixed = false, port = 0 } = {}) {
+  const orders = [];
+  const server = http.createServer((req, res) => {
+    const send = (code, type, body) => { res.writeHead(code, { 'content-type': type }); res.end(body); };
+    if (req.url === '/api/mugs') return send(200, 'application/json', '[{"id":1,"name":"Blue mug"},{"id":2,"name":"Red mug"}]');
+    if (req.url === '/api/orders') { orders.push(1); return setTimeout(() => send(200, 'application/json', '{}'), 100); }
+    if (fixed && req.url === '/mug.svg') return send(200, 'image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80"><rect width="120" height="80" fill="#36c"/></svg>');
+    const page = (fixed ? clean : buggy)[req.url];
+    return page ? send(200, 'text/html; charset=utf-8', page) : send(404, 'text/html', layout('Not found', '<p>404</p>'));
+  });
+  return new Promise((r) => server.listen(port, '127.0.0.1', () => r({ url: `http://127.0.0.1:${server.address().port}/`, orders, close: () => { server.close(); server.closeAllConnections(); } })));
+}
