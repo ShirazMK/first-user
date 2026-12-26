@@ -52,7 +52,7 @@ export async function crawl(s, each) {
     const links = await s.controls().catch(() => []);
     await each(url);
     for (const c of [...links, ...await s.controls().catch(() => [])]) {
-      if (c.href && new URL(c.href).origin === s.origin && !/\.(pdf|zip|png|jpe?g|svg|csv|xml)$/i.test(new URL(c.href).pathname)) queue.push(c.href.split('#')[0]);
+      if (c.href && new URL(c.href).origin === s.origin && s.mayPress(c) && !/\.(pdf|zip|png|jpe?g|svg|csv|xml)$/i.test(new URL(c.href).pathname)) queue.push(c.href.split('#')[0]);
     }
   }
   for (const u of queue) if (!seen.has(pattern(u))) s.run.unseen.add(new URL(u).pathname);

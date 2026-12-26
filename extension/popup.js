@@ -20,7 +20,8 @@ function countUsers() {
   $('start').disabled = !n || !page;
 }
 
-function setup(users) {
+function setup(users, hasLogin) {
+  $('login').hidden = !hasLogin; $('no-login').hidden = !page || hasLogin;
   if (!$('users').children.length) {
     for (const u of users) {
       const label = document.createElement('label'); const box = Object.assign(document.createElement('input'), { type: 'checkbox', value: u.id, checked: true });
@@ -33,8 +34,8 @@ function setup(users) {
   // Keep in step with isLocal in src/session.js, which decides whether forms are really sent.
   const local = page && (/^(localhost|127\.|\[::1\]|0\.0\.0\.0)/.test(page.hostname) || /\.(local|test)$/.test(page.hostname));
   $('note').textContent = !page ? 'Open a website first, then press the First User button again.'
-    : local ? 'Forms will really be sent, because this site runs on your computer. The test users are not signed in.'
-    : 'Nothing is saved or sent on this live site. The test users are not signed in. Only test sites you are allowed to test.';
+    : local ? 'Forms will really be sent, because this site runs on your computer.'
+    : 'Nothing is saved or sent on this live site. Only test sites you are allowed to test.';
   countUsers(); show('setup');
 }
 
@@ -56,8 +57,8 @@ function progress(job) {
 
 async function refresh() {
   try {
-    const { users, current } = await ask('/status');
-    if (current && current.id !== dismissed) progress(current); else setup(users);
+    const { users, current, hasLogin } = await ask(`/status?url=${encodeURIComponent(page?.href ?? '')}`);
+    if (current && current.id !== dismissed) progress(current); else setup(users, hasLogin);
   } catch (e) { if (e.answered) fail(e.message); else show('offline'); }
 }
 
@@ -65,7 +66,7 @@ $('users').addEventListener('change', countUsers);
 $('copy').addEventListener('click', async () => { await navigator.clipboard.writeText('npm start'); $('copy').textContent = 'Copied'; });
 $('setup').addEventListener('submit', async (e) => {
   e.preventDefault(); $('start').disabled = true; fail();
-  try { progress(await ask('/tests', { url: page.href, users: chosen() })); } catch (err) { if (err.answered) { fail(err.message); countUsers(); } else show('offline'); }
+  try { progress(await ask('/tests', { url: page.href, users: chosen(), signedIn: !$('login').hidden && $('signed-in').checked })); } catch (err) { if (err.answered) { fail(err.message); countUsers(); } else show('offline'); }
 });
 
 (async () => {

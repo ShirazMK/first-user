@@ -15,6 +15,7 @@ button + button { margin-top: 8px; width: 100%; }
 code { flex: 1; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font: 13px ui-monospace, monospace; }
 details { margin: 0 0 14px; }
 summary { cursor: pointer; padding: 2px 0; }
+#login { margin-bottom: 8px; }
 fieldset { border: 0; padding: 4px; margin: 4px -4px 0; max-height: 270px; overflow-y: auto; }
 label { display: grid; grid-template-columns: auto 1fr; gap: 0 9px; padding: 5px 0; cursor: pointer; }
 label span + span { grid-column: 2; color: var(--soft); font-size: 12.5px; line-height: 1.4; }

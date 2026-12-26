@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import { installOverlay, listControls, inspectPage, loadingSigns } from './page-scripts.js';
 
 const axeSource = fs.readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
-const RISKY = /\b(delete|remove account|close account|deactivate|pay|buy now|purchase|place order|subscribe|unsubscribe|log ?out|sign ?out|transfer|publish|send money)\b/i;
+const RISKY = /\b(delete|remove account|close account|deactivate|pay|buy now|purchase|place order|subscribe|unsubscribe|log[ -]?out|sign[ -]?out|transfer|publish|send money|löschen|abmelden|bezahlen|kaufen|supprimer|déconnexion)\b/i;
+const RISKY_LINK = /(^|[/_.-])(log-?_?out|sign-?_?out|delete|remove|unsubscribe)([/_.-]|$)/i;
 const AXE_RULES = {
   'color-contrast': ['medium', 'Text is hard to read (not enough contrast)'],
   label: ['medium', 'Form field has no label'],
@@ -186,8 +187,10 @@ export class Session {
   label(c) { return c.name ? `"${c.name}"` : `an unnamed ${c.kind}`; }
 
   mayPress(c) {
-    if (this.run.allowRisky || !RISKY.test(c.name)) return true;
-    this.run.skipped.set(c.name, 'Looks irreversible (use --allow-risky to include it)');
+    // Opening a link can be enough to sign out or delete, whatever the link is called.
+    const link = c.href && URL.canParse(c.href) ? new URL(c.href).pathname : '';
+    if (this.run.allowRisky || !(RISKY.test(c.name) || RISKY_LINK.test(link))) return true;
+    this.run.skipped.set(c.name || link, 'Looks irreversible (use --allow-risky to include it)');
     return false;
   }
 

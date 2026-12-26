@@ -9,7 +9,7 @@ export function writeReport(run, sessions) {
   const findings = [...run.findings.values()].sort((a, b) => ORDER[a.severity] - ORDER[b.severity] || b.sure - a.sure || a.id - b.id);
   const visited = [...run.visited].sort();
   const missed = [...run.unseen].filter((u) => !run.visited.has(u));
-  const data = { url: run.url, date: new Date().toISOString(), findings, sessions, visited, notVisited: missed, rules: run.rules, seed: run.seed, skipped: Object.fromEntries(run.skipped) };
+  const data = { url: run.url, date: new Date().toISOString(), findings, sessions, visited, notVisited: missed, rules: run.rules, seed: run.seed, login: run.login ?? null, skipped: Object.fromEntries(run.skipped) };
   fs.writeFileSync(path.join(run.out, 'report.json'), JSON.stringify(data, null, 2));
   const n = (s) => findings.filter((f) => f.severity === s).length;
   const blocked = sessions.reduce((a, s) => a + s.blocked, 0);
@@ -33,6 +33,7 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--soft)}pre{white-space
 @media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}.player{top:0;background:var(--bg);padding:8px 0;z-index:1;order:-1}video{max-height:38vh}}
 </style><main><h1>${findings.length ? `${findings.length} problem${findings.length > 1 ? 's' : ''} found` : 'No problems found'} on ${e(new URL(run.url).host)}</h1>
 <p class="soft">${n('high')} to fix before release, ${n('medium')} that should be fixed, ${n('low')} minor. ${sessions.length} test users, ${visited.length} pages. ${e(new Date().toLocaleString('en', { dateStyle: 'long', timeStyle: 'short' }))}.</p>
+${run.login ? `<p>${run.login === 'signed-in' ? 'The test users were signed in, so the videos and pictures can show what is in that account. Check before you share this report.' : '<b>Please check the login:</b> this page looked the same with and without the saved login, so the test users may not have been signed in.'}</p>` : ''}
 ${blocked ? `<p>To protect the live site, ${blocked} attempt${blocked > 1 ? 's' : ''} to save or send data ${blocked > 1 ? 'were' : 'was'} blocked. What happens after sending was not tested. Run with <code>--allow-changes</code> on a test copy to include it.</p>` : ''}
 <div class="cols"><section><ul class="found">${findings.map(item).join('') || '<li>Nothing was found in what was tested. See below for what that covers.</li>'}</ul></section>
 <section class="player"><div class="tabs">${sessions.map((s) => `<button data-v="${e(s.id)}" data-t="0">${e(s.name)}</button>`).join('')}</div><video controls preload="auto"></video><p class="soft" id="about"></p></section></div>

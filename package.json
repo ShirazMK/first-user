@@ -9,6 +9,7 @@
   },
   "scripts": {
     "start": "node bin/helper.js",
+    "login": "node bin/login.js",
     "demo": "node demo/run.js",
     "test": "node --test"
   },

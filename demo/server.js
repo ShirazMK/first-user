@@ -35,15 +35,24 @@ clean['/picky'] = layout('Points', `<form id="f" novalidate><label>Course <input
 <script>let all=JSON.parse(localStorage.points||'[]');const draw=()=>u.replaceChildren(...all.map(t=>Object.assign(document.createElement('li'),{textContent:t})));draw();
 f.onsubmit=e=>{e.preventDefault();const ok=/^\\d+$/.test(f.points.value)&&f.course.value.length>0&&f.course.value.length<60;f.points.setAttribute('aria-invalid',!ok);if(!ok)return;all.push(f.course.value);localStorage.points=JSON.stringify(all);draw();f.reset()}</script>`);
 
+// Not linked: an account page that needs a login. The buggy one greets people with a broken name.
+const account = (name) => layout('Your orders', `<p>Welcome back, ${name}</p><ul><li>Blue mug</li></ul>`, '<a href="/logout" aria-label="Bye"><svg width="24" height="24"><rect width="24" height="24" fill="#fff"/></svg></a>');
+const signIn = layout('Sign in', '<form method="post" action="/login"><label>Password <input type="password" name="password" required></label><button>Sign in</button></form>');
+
 export function startDemo({ fixed = false, port = 0 } = {}) {
-  const orders = [];
+  const orders = []; const accounts = { signedOut: 0, valid: true };
   const server = http.createServer((req, res) => {
     const send = (code, type, body) => { res.writeHead(code, { 'content-type': type }); res.end(body); };
     if (req.url === '/api/mugs') return send(200, 'application/json', '[{"id":1,"name":"Blue mug"},{"id":2,"name":"Red mug"}]');
     if (req.url === '/api/orders') { orders.push(1); return setTimeout(() => send(200, 'application/json', '{}'), 100); }
+    const go = (to, cookie) => { res.writeHead(302, { location: to, ...(cookie && { 'set-cookie': cookie }) }); res.end(); };
+    if (req.url === '/login' && req.method === 'POST') return go('/account', 'sid=ok; HttpOnly; Path=/');
+    if (req.url === '/login') return send(200, 'text/html; charset=utf-8', signIn);
+    if (req.url === '/logout') { accounts.signedOut++; return go('/login', 'sid=; Path=/; Max-Age=0'); }
+    if (req.url === '/account') return accounts.valid && /sid=ok/.test(req.headers.cookie) ? send(200, 'text/html; charset=utf-8', account(fixed ? 'Sam' : 'undefined')) : go('/login');
     if (fixed && req.url === '/mug.svg') return send(200, 'image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80"><rect width="120" height="80" fill="#36c"/></svg>');
     const page = (fixed ? clean : buggy)[req.url];
     return page ? send(200, 'text/html; charset=utf-8', page) : send(404, 'text/html', layout('Not found', '<p>404</p>'));
   });
-  return new Promise((r) => server.listen(port, '127.0.0.1', () => r({ url: `http://127.0.0.1:${server.address().port}/`, orders, close: () => { server.close(); server.closeAllConnections(); } })));
+  return new Promise((r) => server.listen(port, '127.0.0.1', () => r({ url: `http://127.0.0.1:${server.address().port}/`, orders, accounts, close: () => { server.close(); server.closeAllConnections(); } })));
 }

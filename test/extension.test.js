@@ -24,10 +24,12 @@ test('the button starts a test, shows progress and opens the report', async (t) 
   await popup.goto(`chrome-extension://${id}/popup.html`);
   await popup.getByText('Start the helper first').waitFor(); await shot('1-offline');
 
-  const helper = await startHelper({ out: tmp() }); t.after(helper.close);
+  const logins = tmp(); fs.writeFileSync(path.join(logins, `${new URL(demo.url).host.replace(':', '-')}.json`), JSON.stringify({ cookies: [{ name: 'sid', value: 'ok', domain: '127.0.0.1', path: '/', expires: -1, httpOnly: true, secure: false, sameSite: 'Lax' }], origins: [] }));
+  const helper = await startHelper({ out: tmp(), logins }); t.after(helper.close);
   await popup.getByRole('heading', { name: 'Test this site' }).waitFor();
+  assert.ok(await popup.getByLabel('Test signed in').isChecked());
   await popup.locator('summary').click(); await shot('2-setup');
-  for (const box of await popup.getByRole('checkbox').all()) if (await box.getAttribute('value') !== 'bad-network') await box.uncheck();
+  for (const box of await popup.locator('#users input').all()) if (await box.getAttribute('value') !== 'bad-network') await box.uncheck();
   await popup.getByText('1 of 8 test users').waitFor();
   await popup.getByRole('button', { name: 'Test this site' }).click();
   await popup.getByText('Testing now').waitFor(); await shot('3-testing');
@@ -35,6 +37,8 @@ test('the button starts a test, shows progress and opens the report', async (t) 
 
   const [report] = await Promise.all([browser.waitForEvent('page'), popup.getByRole('button', { name: 'Open the report' }).click()]);
   await report.getByText('Page keeps loading forever when data fails').first().waitFor();
+  // The login was really used: the report points out that it made no difference on this public page.
+  await report.getByText('Please check the login').waitFor();
   await report.getByRole('button', { name: /Watch it happen/ }).last().click();
   await report.waitForFunction(() => document.querySelector('video').currentTime > 1); // jumping works over the network too
 });

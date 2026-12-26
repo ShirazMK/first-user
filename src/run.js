@@ -3,6 +3,7 @@ import path from 'node:path';
 import { chromium } from 'playwright';
 import { Session, isLocal } from './session.js';
 import { PERSONAS } from './personas.js';
+import { checkLogin } from './login.js';
 import { rulePersona } from './rules.js';
 import { writeReport } from './report.js';
 
@@ -16,6 +17,11 @@ export async function testSite(opts) {
   const browser = await chromium.launch();
   const sessions = [];
   try {
+    if (run.session) {
+      run.login = await checkLogin(browser, run);
+      if (run.login === 'signed-out') throw new Error(`The saved login for ${new URL(run.url).host} no longer works: the site asks to sign in. Save it again with: npm run login ${run.url}`);
+      run.log(run.login === 'signed-in' ? 'Testing signed in' : 'Warning: this page looks the same with and without the saved login');
+    }
     const people = opts.rulesOnly ? [] : PERSONAS.filter((p) => !opts.users || opts.users.includes(p.id));
     const rules = (opts.rules ?? []).filter((r) => r.status !== 'rejected');
     const queue = [...people, ...rules.map((r) => rulePersona(r, run.rules))].entries();

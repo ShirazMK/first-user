@@ -3,6 +3,7 @@ import { parseArgs } from 'node:util';
 import path from 'node:path';
 import { testSite } from '../src/run.js';
 import { PERSONAS } from '../src/personas.js';
+import { savedLogin } from '../src/login.js';
 import { decide, loadRules } from '../src/rules.js';
 
 const HELP = `Usage: first-user <url> [options]
@@ -15,7 +16,8 @@ const HELP = `Usage: first-user <url> [options]
   --rules-only         check the rules and nothing else
   --approve <name>     decide that a suggested rule counts (with --rules)
   --reject <name>      decide that it is intended behaviour (with --rules)
-  --session <file>     saved login, so pages behind a login can be tested
+  --signed-in          use the login saved with: npm run login <url>
+  --session <file>     use a login saved somewhere else
   --allow-changes      let forms really send data (always on for localhost)
   --allow-risky        also press buttons like Delete or Pay
   --out <folder>       where to put the report
@@ -23,7 +25,7 @@ const HELP = `Usage: first-user <url> [options]
 let args;
 try {
   args = parseArgs({ allowPositionals: true, options: {
-    steps: { type: 'string', default: '60' }, session: { type: 'string' }, rules: { type: 'string' }, users: { type: 'string' }, seed: { type: 'string' }, 'rules-only': { type: 'boolean' }, approve: { type: 'string' }, reject: { type: 'string' }, 'allow-changes': { type: 'boolean' },
+    steps: { type: 'string', default: '60' }, session: { type: 'string' }, 'signed-in': { type: 'boolean' }, rules: { type: 'string' }, users: { type: 'string' }, seed: { type: 'string' }, 'rules-only': { type: 'boolean' }, approve: { type: 'string' }, reject: { type: 'string' }, 'allow-changes': { type: 'boolean' },
     'allow-risky': { type: 'boolean' }, out: { type: 'string' }, 'fail-on': { type: 'string' }, help: { type: 'boolean' } } });
 } catch (e) { console.error(`${e.message}\n\n${HELP}`); process.exit(2); }
 const { values: v, positionals: [raw] } = args;
@@ -46,8 +48,11 @@ const url = /^https?:\/\//.test(raw) ? raw : `${/^(localhost|127\.)/.test(raw) ?
 const levels = ['high', 'medium', 'low'];
 if (!URL.canParse(url) || !(+v.steps > 0) || (v['fail-on'] && !levels.includes(v['fail-on']))) { console.error(HELP); process.exit(2); }
 
+const session = v.session ?? (v['signed-in'] ? savedLogin(url) : undefined);
+if (session === null) { console.error(`No login is saved for ${new URL(url).host}. Save one with: npm run login ${url}`); process.exit(2); }
+
 const out = v.out ?? path.join('reports', `${new URL(url).host.replace(/\W+/g, '-')}-${new Date().toISOString().slice(0, 19).replace(/\W/g, '')}`);
-const r = await testSite({ url, out, steps: +v.steps, session: v.session, users, seed: v.seed && +v.seed, rules, rulesOnly: v['rules-only'], allowChanges: v['allow-changes'], allowRisky: v['allow-risky'], log: console.log });
+const r = await testSite({ url, out, steps: +v.steps, session, users, seed: v.seed && +v.seed, rules, rulesOnly: v['rules-only'], allowChanges: v['allow-changes'], allowRisky: v['allow-risky'], log: console.log }).catch((e) => { console.error(e.message.split('\n')[0]); process.exit(2); });
 console.log(`\n${r.findings.length} problems found. Report: ${path.join(r.out, 'report.html')}`);
 if (r.incomplete) console.log('Some test users stopped early; see their notes in the report.');
 if (v['fail-on'] && (r.incomplete || r.findings.some((f) => levels.indexOf(f.severity) <= levels.indexOf(v['fail-on'])))) process.exitCode = 1;
