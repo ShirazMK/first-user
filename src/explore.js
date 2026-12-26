@@ -4,10 +4,12 @@ const pattern = (u) => { const x = new URL(u); return x.pathname.replace(/\/\d+(
 export function plausible(c) {
   const n = `${c.name} ${c.type}`.toLowerCase();
   if (c.type.startsWith('select')) return c.options.at(-1);
+  const example = /^(?:e\.?\s?g\.?|for example|such as|z\.?\s?b\.?|ex\.?)[:,]?\s*(.+?)\.{0,3}$/i.exec(c.hint ?? '')?.[1];
+  if (example && ['text', 'number', 'search'].includes(c.type)) return example;
   if (c.type === 'email' || /e-?mail/.test(n)) return 'sam.tester@example.com';
   if (c.type === 'password') return 'Test-pass-123!';
   if (c.type === 'tel' || /phone/.test(n)) return '5550100';
-  if (c.type === 'number' || c.type === 'range' || /quantity|\bage\b/.test(n)) return '2';
+  if (c.numeric || c.type === 'number' || c.type === 'range' || /quantity|\bage\b/.test(n)) return '2';
   if (c.type === 'date') return '2030-01-15';
   if (c.type === 'time') return '10:30';
   if (c.type === 'month') return '2030-01';
@@ -21,6 +23,22 @@ export function plausible(c) {
 
 export const fieldsOf = (controls, form) => controls.filter((c) => c.kind === 'field' && c.form === form && !c.disabled);
 export const tryFill = (s, c, v) => s.fill(c, v).catch(() => s.note(`Could not fill in ${s.label(c)}`));
+
+/** After sending a form: corrects what was rejected and sends it again. Returns the names still rejected. */
+export async function correct(s, name) {
+  const look = async () => {
+    const cs = await s.controls().catch(() => []); const submit = cs.find((c) => c.submit && !c.disabled && c.name === name);
+    return { submit, bad: submit ? fieldsOf(cs, submit.form).filter((c) => c.rejected) : [] };
+  };
+  let { submit, bad } = await look();
+  if (!bad.length) return [];
+  s.note(`Was told to correct: ${bad.map((c) => c.name).join(', ')}`);
+  for (const c of bad) { if (c.type === 'text') { s.run.numeric.add(c.name); c.numeric = true; } await tryFill(s, c, plausible(c)); }
+  await s.click(submit);
+  ({ bad } = await look());
+  if (bad.length) s.run.skipped.set(`Form "${name}"`, `Could not be filled in correctly (${bad.map((c) => c.name).join(', ')}), so what happens after sending it was not tested`);
+  return bad.map((c) => c.name);
+}
 
 /** Visits pages and calls `each` on every one, collecting links along the way. */
 export async function crawl(s, each) {
@@ -77,6 +95,7 @@ export async function explore(s) {
       if (next.kind === 'field') { await tryFill(s, next, plausible(next)); await s.settle(); await s.inspect(); continue; }
       if (next.submit) for (const c of fieldsOf(controls, next.form)) await tryFill(s, c, plausible(c));
       const r = await press(s, next, url);
+      if (next.submit) await correct(s, next.name);
       if (r.changed) await s.inspect();
       if (r.navigated) await reopen(s, url);
     }

@@ -1,7 +1,7 @@
 // A small shop with bugs planted on purpose, and a clean version of it with none.
 import http from 'node:http';
 const css = `body{font:16px/1.5 system-ui;margin:0;color:#222;background:#fff}header,main{padding:16px 24px}header{background:#234;display:flex;gap:20px}header a{color:#fff;padding:6px}button{padding:10px 16px;font:inherit}.item{border:1px solid #ccc;padding:12px;margin:12px 0}label{display:block;margin:12px 0}input{padding:8px;font:inherit;max-width:100%}dialog{max-width:90vw}`;
-const layout = (title, body, nav = '') => `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>${title}</title><style>${css}</style><header><a href="/">Shop</a><a href="/checkout">Checkout</a>${nav}</header><main><h1>${title}</h1>${body}</main></html>`;
+const layout = (title, body, nav = '') => `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>${title}</title><style>${css}</style><header><a href="/">Shop</a><a href="/checkout">Checkout</a><a href="/notes">Notes</a>${nav}</header><main><h1>${title}</h1>${body}</main></html>`;
 const buggy = {
   '/': layout('Mug shop', `<img src="/missing.png" alt="Blue mug" width="120" height="80"><p style="color:#bbb">Free delivery this week</p><div id="list">Loading…</div>
 <button onclick="void 0">Save for later</button> <button onclick="openGuide()">Size guide</button> <button onclick="d.showModal()">About us</button><dialog id="d"><p>We sell mugs.</p><button onclick="d.close()">Close</button></dialog>
@@ -21,7 +21,19 @@ const clean = {
 // Not linked from the shop: a timer to try rules on. In the buggy one, any pause uses up the only pause.
 const timer = (pauses) => layout('Timer', `<p id="t">25:00</p><button id="b">Start</button><script>let left=1500,run=false,used=0;b.onclick=()=>{if(run)used++;run=!run;draw()};
 function draw(){t.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');b.textContent=run?(used>=${pauses}?'No pauses left':'Pause'):'Start';b.disabled=run&&used>=${pauses}}setInterval(()=>{if(run&&left)left--;draw()},1000)</script>`);
+// Notes: the buggy one forgets everything on refresh and silently keeps only five. Its "Surprise me" crashes until the mugs have loaded.
+const notes = (keep, add) => layout('Notes', `<form id="f"><label>Note <input name="note" required maxlength="60"></label><button>Add note</button></form><ul id="u"></ul><button onclick="pick()">Surprise me</button><p id="s"></p>
+<script>let all=${keep ? "JSON.parse(localStorage.notes||'[]')" : '[]'},mugs;const draw=()=>u.replaceChildren(...all.map(t=>Object.assign(document.createElement('li'),{textContent:t})));draw();
+f.onsubmit=e=>{e.preventDefault();${add};draw();f.reset()};
+fetch('/api/mugs').then(r=>{if(!r.ok)throw 0;return r.json()}).then(m=>{mugs=m;s.textContent=m.length?m.length+' mugs to choose from':'There are no mugs yet.'}).catch(()=>{s.textContent='Something went wrong. Please try again.'});s.textContent='Loading';
+function pick(){${keep ? "if(!mugs?.length)return void(s.textContent='Loading, one moment.');" : ''}s.textContent='Try the '+mugs[Math.floor(Math.random()*mugs.length)].name}</script>`);
+buggy['/notes'] = notes(false, 'all.push(f.note.value);all=all.slice(-5)'); clean['/notes'] = notes(true, 'all.push(f.note.value);localStorage.notes=JSON.stringify(all)');
 buggy['/timer'] = timer(1); clean['/timer'] = timer(99);
+
+// Not linked: a form that only takes a number but doesn't say so until it is sent.
+clean['/picky'] = layout('Points', `<form id="f" novalidate><label>Course <input name="course"></label><label>Points <input name="points"></label><button>Add course</button></form><ul id="u"></ul>
+<script>let all=JSON.parse(localStorage.points||'[]');const draw=()=>u.replaceChildren(...all.map(t=>Object.assign(document.createElement('li'),{textContent:t})));draw();
+f.onsubmit=e=>{e.preventDefault();const ok=/^\\d+$/.test(f.points.value)&&f.course.value.length>0&&f.course.value.length<60;f.points.setAttribute('aria-invalid',!ok);if(!ok)return;all.push(f.course.value);localStorage.points=JSON.stringify(all);draw();f.reset()}</script>`);
 
 export function startDemo({ fixed = false, port = 0 } = {}) {
   const orders = [];

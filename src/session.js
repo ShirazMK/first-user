@@ -71,10 +71,15 @@ export class Session {
   listen() {
     const { page } = this;
     const issue = (f) => this.pendingIssues.push({ ...f, t: this.now(), step: this.steps.length });
-    page.on('request', () => this.counts.requests++);
+    this.open = new Set();
+    page.on('request', (r) => { this.counts.requests++; this.open.add(r); });
+    page.on('requestfinished', (r) => this.open.delete(r));
+    page.on('requestfailed', (r) => this.open.delete(r));
     page.on('pageerror', (e) => {
       // A crash is still a real bug when data failed to load, but not when we blocked a save.
       if (this.blockedAt && Date.now() - this.blockedAt < 3000) return;
+      // Leaving a page cancels its requests; that is the test user's doing.
+      if (this.interrupted && Date.now() - this.interrupted < 3000 && /fetch|abort|network|load failed/i.test(e.message)) return;
       issue({ kind: 'crash', severity: 'high', sure: true, title: `The page's code crashed: ${e.message.split('\n')[0].slice(0, 120)}`, detail: (this.fault ? `Happened while the "${this.fault}" data problem was simulated.\n` : '') + (e.stack ?? '').slice(0, 500), key: e.message });
     });
     page.on('console', (m) => {
@@ -96,6 +101,7 @@ export class Session {
   async say(text) { this.note(text); await quiet(this.page.evaluate((t) => window.__firstUser?.say(t), `${this.persona.name}: ${text}`)); }
 
   async settle(ms = 350) {
+    if (this.hurry) { await quiet(this.page.waitForLoadState('domcontentloaded', { timeout: 8000 })); return wait(60); }
     await quiet(this.page.waitForLoadState('domcontentloaded', { timeout: 8000 }));
     if (!this.fault) await quiet(this.page.waitForLoadState('networkidle', { timeout: 2500 }));
     await wait(ms);
@@ -158,22 +164,42 @@ export class Session {
     await this.say(`Opened ${target.pathname}`);
   }
 
-  controls() { return this.page.evaluate(listControls); }
+  async controls() {
+    const list = await this.page.evaluate(listControls);
+    for (const c of list) if (this.run.numeric.has(c.name)) c.numeric = true; // learned from an earlier rejection
+    return list;
+  }
+  /** The controls once nothing is loading and the screen has stopped changing (or after 3 seconds). */
+  async steadyControls() {
+    const end = Date.now() + 3000; let before = '';
+    for (;;) {
+      const now = await this.controls().catch(() => []); const look = JSON.stringify([this.page.url(), now.map((c) => [c.kind, c.name, c.disabled])]);
+      if ((look === before && !this.open.size && now.length) || Date.now() > end) return now;
+      before = look; await wait(70);
+    }
+  }
+
   text() { return this.page.evaluate(() => document.body.innerText).catch(() => ''); }
   /** What the site has stored in this browser, to notice saves that never reach a server. */
   saved() { return this.page.evaluate(() => JSON.stringify({ ...localStorage })).catch(() => ''); }
   isLoading() { return this.page.evaluate(loadingSigns).catch(() => false); }
   label(c) { return c.name ? `"${c.name}"` : `an unnamed ${c.kind}`; }
 
+  mayPress(c) {
+    if (this.run.allowRisky || !RISKY.test(c.name)) return true;
+    this.run.skipped.set(c.name, 'Looks irreversible (use --allow-risky to include it)');
+    return false;
+  }
+
   /** Clicks like a person would and reports what changed. */
   async click(c, { double = false } = {}) {
-    if (!this.run.allowRisky && RISKY.test(c.name)) { this.run.skipped.set(c.name, 'Looks irreversible (use --allow-risky to include it)'); return { skipped: true }; }
+    if (!this.mayPress(c)) return { skipped: true };
     const loc = this.page.locator(`[data-fu-ref="${c.ref}"]`).first();
     await this.say(`${double ? 'Double-clicks' : 'Clicks'} ${this.label(c)}`);
     await quiet(loc.scrollIntoViewIfNeeded({ timeout: 1500 }));
     const b = await loc.boundingBox({ timeout: 1000 }).catch(() => null);
     if (b) await quiet(this.page.evaluate(([x, y]) => window.__firstUser?.point(x, y), [b.x + b.width / 2, b.y + b.height / 2]));
-    await wait(300);
+    await wait(this.hurry ? 40 : 300);
     const probe = () => this.page.evaluate(() => window.__firstUser?.state()).catch(() => null);
     const before = await probe(); const requests = this.counts.requests; this.leftSite = null;
     try { if (double) await loc.dblclick({ timeout: 2500, noWaitAfter: true }); else await loc.click({ timeout: 2500, noWaitAfter: true }); }

@@ -10,14 +10,15 @@ export async function testSite(opts) {
   const run = {
     url: new URL(opts.url).href, out: path.resolve(opts.out), session: opts.session, steps: opts.steps ?? 60,
     allowChanges: opts.allowChanges ?? isLocal(opts.url), allowRisky: !!opts.allowRisky,
-    findings: new Map(), visited: new Set(), unseen: new Set(), skipped: new Map(), rules: [], log: opts.log ?? (() => {}),
+    findings: new Map(), visited: new Set(), unseen: new Set(), skipped: new Map(), rules: [], numeric: new Set(), learned: new Set(), seed: opts.seed ?? Math.floor(Math.random() * 1e6), log: opts.log ?? (() => {}),
   };
   fs.mkdirSync(path.join(run.out, 'shots'), { recursive: true });
   const browser = await chromium.launch();
   const sessions = [];
   try {
+    const people = opts.rulesOnly ? [] : PERSONAS.filter((p) => !opts.users || opts.users.includes(p.id));
     const rules = (opts.rules ?? []).filter((r) => r.status !== 'rejected');
-    const queue = [...(opts.rulesOnly ? [] : PERSONAS), ...rules.map((r) => rulePersona(r, run.rules))].entries();
+    const queue = [...people, ...rules.map((r) => rulePersona(r, run.rules))].entries();
     const worker = async () => {
       for (const [i, persona] of queue) {
         run.log(`${persona.name} started`);

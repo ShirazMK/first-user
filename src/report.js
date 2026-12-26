@@ -9,7 +9,7 @@ export function writeReport(run, sessions) {
   const findings = [...run.findings.values()].sort((a, b) => ORDER[a.severity] - ORDER[b.severity] || b.sure - a.sure || a.id - b.id);
   const visited = [...run.visited].sort();
   const missed = [...run.unseen].filter((u) => !run.visited.has(u));
-  const data = { url: run.url, date: new Date().toISOString(), findings, sessions, visited, notVisited: missed, rules: run.rules, skipped: Object.fromEntries(run.skipped) };
+  const data = { url: run.url, date: new Date().toISOString(), findings, sessions, visited, notVisited: missed, rules: run.rules, seed: run.seed, skipped: Object.fromEntries(run.skipped) };
   fs.writeFileSync(path.join(run.out, 'report.json'), JSON.stringify(data, null, 2));
   const n = (s) => findings.filter((f) => f.severity === s).length;
   const blocked = sessions.reduce((a, s) => a + s.blocked, 0);
@@ -39,6 +39,7 @@ ${blocked ? `<p>To protect the live site, ${blocked} attempt${blocked > 1 ? 's' 
 ${run.rules.length ? `<h2>Rules</h2><ul>${run.rules.map((r) => `<li><b>${r.problem ? 'Not checked' : r.held ? 'Holds' : r.status === 'approved' ? 'Broken' : 'Needs your decision'}:</b> ${e(r.rule)} <span class="soft">(${e(r.id)}${r.problem ? `: ${e(r.problem)}` : ''})</span></li>`).join('')}</ul>
 ${run.rules.some((r) => r.status === 'suggested') ? '<p>For each suggested rule, decide whether the app should follow it: run the command with <code>--rules &lt;file&gt; --approve &lt;name&gt;</code> or <code>--reject &lt;name&gt;</code>. Rejected rules are not checked again.</p>' : ''}` : ''}
 <h2>What was tested</h2><ul>${visited.map((v) => `<li>${e(v)}</li>`).join('')}</ul>
+${sessions.some((s) => s.id === 'kid') ? `<p class="soft">To repeat the kid's exact choices, run with <code>--users kid --seed ${run.seed}</code>.</p>` : ''}
 <h2>What was not tested</h2><ul>${missed.map((v) => `<li>${e(v)}: ran out of actions</li>`).join('')}${[...run.skipped].map(([k, v]) => `<li>"${e(k)}": ${e(v)}</li>`).join('')}<li>Other websites this one links to, embedded frames, and anything behind a login unless one was supplied</li></ul>
 ${sessions.filter((s) => s.summary).map((s) => `<h2>${e(s.name)}'s notes</h2><p>${e(s.summary)}</p>`).join('')}
 <script>const S=${JSON.stringify(Object.fromEntries(sessions.map((s) => [s.id, { file: s.file, about: s.about }]))).replace(/</g, '\\u003c')};

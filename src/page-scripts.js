@@ -60,6 +60,8 @@ export function listControls() {
       options: tag === 'select' ? [...el.options].map((o) => o.label).slice(0, 15) : undefined,
       value: field && el.type !== 'password' ? String(el.value ?? '').slice(0, 60) : undefined,
       newTab: el.target === '_blank',
+      hint: el.placeholder || undefined, numeric: /^(numeric|decimal)$/.test(el.inputMode) || undefined,
+      rejected: field && (el.getAttribute('aria-invalid') === 'true' || el.matches(':user-invalid')) || undefined,
     });
   }
   return out;
