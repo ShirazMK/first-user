@@ -135,7 +135,7 @@ export class Session {
     await this.page.screenshot({ path: path.join(this.run.out, finding.shot), timeout: 5000 }).catch(() => { finding.shot = null; });
     await wait(1100);
     await quiet(this.page.evaluate(() => { window.__firstUser?.mark(null); window.__firstUser?.say(''); }));
-    this.run.log(`  ! ${f.title}`);
+    this.run.log(`  ! ${f.title}`); this.run.progress?.({ found: f.title });
   }
 
   async flush() { while (this.pendingIssues.length) await this.find(this.pendingIssues.shift()); }

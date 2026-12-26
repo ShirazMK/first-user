@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>First User</title>
+<link rel="stylesheet" href="popup.css">
+<body>
+  <main>
+    <section id="offline" hidden>
+      <h1>Start the helper first</h1>
+      <p>The helper runs the test browsers on this computer. In the first-user folder, run:</p>
+      <p class="command"><code>npm start</code><button id="copy" type="button">Copy</button></p>
+      <p class="soft">This window continues by itself once it is running.</p>
+    </section>
+
+    <form id="setup" hidden>
+      <h1>Test this site</h1>
+      <p id="site"></p>
+      <p id="note" class="soft"></p>
+      <details>
+        <summary id="chosen"></summary>
+        <fieldset><legend class="hidden">Test users</legend><div id="users"></div></fieldset>
+      </details>
+      <button class="main" id="start">Test this site</button>
+    </form>
+
+    <section id="progress" hidden>
+      <h1 id="state"></h1>
+      <p id="tested"></p>
+      <ul id="people"></ul>
+      <p id="found" role="status"></p>
+      <button class="main" id="open" type="button" hidden>Open the report</button>
+      <button id="again" type="button" hidden>Test another page</button>
+    </section>
+    <p id="error" role="alert" hidden></p>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>
