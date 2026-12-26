@@ -18,6 +18,11 @@ const clean = {
   '/checkout': layout('Checkout', `<form id="f"><label>Full name <input name="name" required maxlength="80"></label><label>Email <input type="email" name="email" required></label><button id="b">Send order</button></form><p id="ok" style="overflow-wrap:anywhere"></p>
 <script>f.onsubmit=e=>{e.preventDefault();b.disabled=true;fetch('/api/orders',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(f)))}).then(()=>{ok.textContent='Thanks, '+f.name.value})}</script>`),
 };
+// Not linked from the shop: a timer to try rules on. In the buggy one, any pause uses up the only pause.
+const timer = (pauses) => layout('Timer', `<p id="t">25:00</p><button id="b">Start</button><script>let left=1500,run=false,used=0;b.onclick=()=>{if(run)used++;run=!run;draw()};
+function draw(){t.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');b.textContent=run?(used>=${pauses}?'No pauses left':'Pause'):'Start';b.disabled=run&&used>=${pauses}}setInterval(()=>{if(run&&left)left--;draw()},1000)</script>`);
+buggy['/timer'] = timer(1); clean['/timer'] = timer(99);
+
 export function startDemo({ fixed = false, port = 0 } = {}) {
   const orders = [];
   const server = http.createServer((req, res) => {

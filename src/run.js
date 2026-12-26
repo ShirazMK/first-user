@@ -3,19 +3,21 @@ import path from 'node:path';
 import { chromium } from 'playwright';
 import { Session, isLocal } from './session.js';
 import { PERSONAS } from './personas.js';
+import { rulePersona } from './rules.js';
 import { writeReport } from './report.js';
 
 export async function testSite(opts) {
   const run = {
     url: new URL(opts.url).href, out: path.resolve(opts.out), session: opts.session, steps: opts.steps ?? 60,
     allowChanges: opts.allowChanges ?? isLocal(opts.url), allowRisky: !!opts.allowRisky,
-    findings: new Map(), visited: new Set(), unseen: new Set(), skipped: new Map(), log: opts.log ?? (() => {}),
+    findings: new Map(), visited: new Set(), unseen: new Set(), skipped: new Map(), rules: [], log: opts.log ?? (() => {}),
   };
   fs.mkdirSync(path.join(run.out, 'shots'), { recursive: true });
   const browser = await chromium.launch();
   const sessions = [];
   try {
-    const queue = PERSONAS.entries();
+    const rules = (opts.rules ?? []).filter((r) => r.status !== 'rejected');
+    const queue = [...(opts.rulesOnly ? [] : PERSONAS), ...rules.map((r) => rulePersona(r, run.rules))].entries();
     const worker = async () => {
       for (const [i, persona] of queue) {
         run.log(`${persona.name} started`);

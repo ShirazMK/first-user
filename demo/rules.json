@@ -1,0 +1,16 @@
+[
+  {
+    "id": "timer-counts-down",
+    "rule": "After 5 minutes, a 25 minute timer shows just under 20 minutes",
+    "status": "approved",
+    "steps": [{ "open": "/timer" }, { "press": "Start" }, { "wait": "5m" }],
+    "expect": { "shows": "19:5" }
+  },
+  {
+    "id": "short-pause",
+    "rule": "After a 20 second pause, people can pause again",
+    "status": "suggested",
+    "steps": [{ "open": "/timer" }, { "press": "Start" }, { "wait": "5m" }, { "press": "Pause" }, { "wait": "20s" }, { "press": "Start" }, { "wait": "1s" }],
+    "expect": { "can_press": "Pause" }
+  }
+]

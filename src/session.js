@@ -28,6 +28,7 @@ export class Session {
       viewport, isMobile: !!persona.mobile, hasTouch: !!persona.mobile, serviceWorkers: 'block', acceptDownloads: false,
       storageState: run.session, recordVideo: { dir: path.join(run.out, 'videos'), size: viewport },
     });
+    if (persona.clock) await s.context.clock.install(); // lets hours pass in seconds
     await s.context.addInitScript(installOverlay);
     await s.context.route('**/*', (r) => quiet(s.onRoute(r)));
     s.started = Date.now();
@@ -187,6 +188,16 @@ export class Session {
     const crashed = this.pendingIssues.some((i) => i.kind === 'crash' || i.kind === 'console-error');
     await this.flush();
     return { changed, crashed, navigated: !!before && !!after && after.url !== before.url, leftSite: this.leftSite };
+  }
+
+  /** Lets time pass for the page. Timers that run on a server are not affected. */
+  async fastForward(ms, label) {
+    await this.say(`Lets ${label} pass`);
+    await wait(500);
+    // Running every timer is the most faithful; for long waits, jumping is fast enough to be usable.
+    if (ms <= 30 * 60_000) await this.page.clock.runFor(ms); else await this.page.clock.fastForward(ms);
+    await this.settle(700);
+    await this.flush();
   }
 
   async fill(c, value) {
